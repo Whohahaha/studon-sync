@@ -122,8 +122,10 @@ def cmd_scheduled(args: argparse.Namespace) -> int:
     if not schedule.is_due(settings.load()) or runner.is_running():
         return 0
     result = runner.run_sync()
+    if result.error:  # never started (busy, no courses): nothing to show, don't alert every 15 min
+        return 1
     if not result.ok:
-        system.notify(t("app.title"), t("notify.failed"))
+        system.notify(t("app.title"), t("notify.failed"), open_on_click=result.log_path)
     elif result.added or result.changed:
         text = t("notify.new", added=result.added, changed=result.changed)
         if result.kept_edited:
@@ -137,6 +139,14 @@ def main() -> int:
         from .core.runner import pferd_main
 
         pferd_main(sys.argv[2])
+        return 0
+    if len(sys.argv) >= 2 and sys.argv[1] == "_test-notify":  # internal: check the failure notification
+        from . import system
+        from .core import paths
+
+        logs = sorted(paths.log_dir().glob("sync-*.log"))
+        system.notify(t("app.title"), t("notify.failed"), open_on_click=logs[-1] if logs else paths.log_dir())
+        print("native notification error:", system.last_notify_error)
         return 0
 
     from . import i18n

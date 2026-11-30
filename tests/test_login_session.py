@@ -96,3 +96,38 @@ def test_file_lock_is_exclusive(tmp_path):
     a.release()
     assert b.acquire()
     b.release()
+
+
+ANUBIS_PAGE = (
+    "<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title>"
+    '<link rel="stylesheet" href="/.within.website/x/xess/xess.min.css"></head></html>'
+)
+
+
+def test_bot_wall_is_reported_not_bypassed():
+    with pytest.raises(fau_login.LoginError) as err:
+        fau_login.check_bot_wall(ANUBIS_PAGE)
+    assert "Anubis" in str(err.value)
+    fau_login.check_bot_wall("<html><title>StudOn</title></html>")  # normal pages pass
+
+
+def test_one_failed_login_per_run(monkeypatch):
+    calls = {"login": 0}
+
+    async def not_logged_in(sess):
+        return False
+
+    async def failing_login(sess):
+        calls["login"] += 1
+        raise fau_login.LoginError("nope")
+
+    monkeypatch.setattr(session, "is_logged_in", not_logged_in)
+    monkeypatch.setattr(fau_login, "login", failing_login)
+
+    async def run() -> None:
+        for _ in range(4):  # four course crawlers
+            with pytest.raises(fau_login.LoginError, match="nope"):
+                await session.ensure_logged_in(None)
+
+    asyncio.run(run())
+    assert calls["login"] == 1

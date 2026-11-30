@@ -25,6 +25,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "err.too_many_steps": "登录步骤过多，页面已保存到 {path}",
         "err.busy": "另一个同步正在进行。",
         "err.not_logged_in": "登录流程走完了，但 StudOn 仍显示未登录。",
+        "err.bot_wall": "StudOn 现在对所有访问先做“防机器人”检查（Anubis），自动同步过不了这一关，所以这次没有登录。请先在浏览器里手动下载；本工具不会绕过这项检查。",
         "err.course_login_failed": "登录失败，本课程本次未同步：{err}",
         "err.course_incomplete": "本课程本次没有同步完成（详见日志）。",
         "err.no_courses": "还没有启用的课程。",
@@ -122,7 +123,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "st.alt_hint": "StudOn 的新版本另存为：{files}",
         "notify.new": "新增 {added} 个、更新 {changed} 个文件",
         "notify.kept_edited": "{n} 个有新版本，你的笔记版本已保留",
-        "notify.failed": "同步失败，请查看日志",
+        "notify.failed": "同步失败，点此打开日志",
+        "notify.open_log": "打开日志",
+        "notify.close": "关闭",
         # command line
         "cli.usage": (
             "StudOn 同步\n\n"
@@ -161,6 +164,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "err.too_many_steps": "Too many login steps. The page was saved to {path}",
         "err.busy": "Another sync is already running.",
         "err.not_logged_in": "The login finished, but StudOn still shows you as logged out.",
+        "err.bot_wall": "StudOn now runs an anti-bot check (Anubis) before every page, and automatic syncing cannot pass it, so no login happened. Please download in the browser for now; this tool does not try to get around the check.",
         "err.course_login_failed": "Login failed, this course was not synced this time: {err}",
         "err.course_incomplete": "This course did not finish syncing this time (see the log).",
         "err.no_courses": "No enabled courses yet.",
@@ -255,7 +259,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "st.alt_hint": "New StudOn version saved as: {files}",
         "notify.new": "{added} new, {changed} updated files",
         "notify.kept_edited": "{n} with a new version, your annotated copies were kept",
-        "notify.failed": "Sync failed, see the log",
+        "notify.failed": "Sync failed, click to open the log",
+        "notify.open_log": "Open log",
+        "notify.close": "Close",
         "cli.usage": (
             "StudOn Sync\n\n"
             "  studon-sync                    open the app window\n"
@@ -293,6 +299,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "err.too_many_steps": "Zu viele Anmeldeschritte. Die Seite wurde unter {path} gespeichert",
         "err.busy": "Es läuft bereits eine andere Synchronisierung.",
         "err.not_logged_in": "Die Anmeldung ist durchgelaufen, aber StudOn zeigt dich weiterhin als abgemeldet.",
+        "err.bot_wall": "StudOn prüft jetzt vor jeder Seite, ob ein Bot zugreift (Anubis), und die automatische Synchronisierung kommt daran nicht vorbei; es fand keine Anmeldung statt. Bitte vorerst im Browser herunterladen; dieses Tool versucht nicht, die Prüfung zu umgehen.",
         "err.course_login_failed": "Anmeldung fehlgeschlagen, dieser Kurs wurde diesmal nicht synchronisiert: {err}",
         "err.course_incomplete": "Dieser Kurs wurde diesmal nicht vollständig synchronisiert (siehe Protokoll).",
         "err.no_courses": "Noch keine aktiven Kurse.",
@@ -387,7 +394,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "st.alt_hint": "Neue StudOn-Version gespeichert als: {files}",
         "notify.new": "{added} neue, {changed} aktualisierte Dateien",
         "notify.kept_edited": "{n} mit neuer Version, deine bearbeiteten Fassungen wurden behalten",
-        "notify.failed": "Synchronisierung fehlgeschlagen, siehe Protokoll",
+        "notify.failed": "Synchronisierung fehlgeschlagen, zum Öffnen des Protokolls klicken",
+        "notify.open_log": "Protokoll öffnen",
+        "notify.close": "Schließen",
         "cli.usage": (
             "StudOn Sync\n\n"
             "  studon-sync                    App-Fenster öffnen\n"

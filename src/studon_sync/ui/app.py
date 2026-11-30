@@ -4,6 +4,7 @@ from pathlib import Path
 
 import webview
 
+from .. import system
 from ..core import settings as settings_mod
 from ..i18n import set_language, t
 from .api import Api
@@ -24,5 +25,6 @@ def run() -> int:
         min_size=(820, 560),
     )
     api.attach(window)
+    system.install_notification_handler()  # before the event loop: a click may have launched us
     webview.start()
     return 0

@@ -28,10 +28,21 @@ from .courses import STUDON_URL
 
 _OTP_NAME = re.compile(r"otp|totp|token|code|mfa|2fa|tfa|response|pin", re.I)
 _MAX_STEPS = 8
+_TITLE = re.compile(r"<title>(.*?)</title>", re.I | re.S)
 
 
 class LoginError(Exception):
     pass
+
+
+def check_bot_wall(html: str) -> None:
+    """Raises if StudOn answered with its anti-bot check (Anubis) instead of the real page.
+
+    That check is meant to keep automated clients out, so this tool stops there and says so;
+    it never tries to solve or get around it."""
+    title = _TITLE.search(html[:4000])
+    if title and "not a bot" in title.group(1) and "/.within.website/" in html[:4000]:
+        raise LoginError(t("err.bot_wall"))
 
 
 def _last_step_file() -> Path:
@@ -128,6 +139,7 @@ async def login(sess: aiohttp.ClientSession) -> None:
     async with sess.get(f"{STUDON_URL}/saml.php") as resp:
         url = str(resp.url)
         html = await resp.text()
+    check_bot_wall(html)
     if url.startswith("https://www.studon.fau.de/"):
         return  # IdP session still valid, StudOn logged us in directly
 

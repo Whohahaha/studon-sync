@@ -263,7 +263,13 @@ class Api:
                     "log": str(result.log_path),
                 }
                 if job == "sync" and (not result.ok or result.added or result.changed):
-                    system.notify(t("app.title"), _notification(self._result))
+                    # own thread: waiting for macOS must not keep the finished job "running"
+                    threading.Thread(
+                        target=system.notify,
+                        args=(t("app.title"), _notification(self._result)),
+                        kwargs={"open_on_click": None if result.ok else result.log_path},
+                        daemon=True,
+                    ).start()
             except Exception as e:
                 self._result = {"ok": False, "error": f"{type(e).__name__}: {e}"}
             finally:

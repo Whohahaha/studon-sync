@@ -4,6 +4,7 @@ import plistlib
 import subprocess
 import sys
 from pathlib import Path
+from typing import Optional
 
 LABEL = "de.fau.studon-sync"
 TASK_NAME = "StudOnSync"
@@ -71,10 +72,126 @@ def _uid() -> int:
     return os.getuid()
 
 
-def notify(title: str, text: str) -> None:
+def notify(title: str, text: str, open_on_click: Optional[Path] = None) -> None:
+    """Shows a notification. On macOS, clicking it opens `open_on_click` (e.g. the log file)."""
     if sys.platform == "darwin":
+        if _notify_native(title, text, open_on_click):
+            return
+        if open_on_click is not None:
+            # AppleScript notifications belong to Script Editor (a click opens Script Editor), so
+            # when the click has to do something, show a small alert with a button instead.
+            # Started in the background: the scheduled job must not wait for the user.
+            from .i18n import t
+
+            open_btn, close_btn = _applescript_str(t("notify.open_log")), _applescript_str(t("notify.close"))
+            script = (
+                f"set r to display alert {_applescript_str(title)} message {_applescript_str(text)} "
+                f"buttons {{{close_btn}, {open_btn}}} default button {open_btn} giving up after 21600\n"
+                f"if button returned of r is {open_btn} then do shell script \"open \" & quoted form of "
+                f"{_applescript_str(str(open_on_click))}"
+            )
+            subprocess.Popen(
+                ["osascript", "-e", script],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            return
         script = f"display notification {_applescript_str(text)} with title {_applescript_str(title)}"
         subprocess.run(["osascript", "-e", script], check=False, capture_output=True)
+
+
+last_notify_error: Optional[str] = None  # for `_test-notify`
+
+
+def _native_notifications() -> bool:
+    # UNUserNotificationCenter needs a bundle identifier, i.e. the packaged StudOn Sync.app.
+    return sys.platform == "darwin" and getattr(sys, "frozen", False)
+
+
+def _notify_native(title: str, text: str, open_on_click: Optional[Path]) -> bool:
+    """Posts the notification as StudOn Sync itself (UserNotifications), so a click reaches this
+    app (see install_notification_handler) instead of Script Editor. False if not possible."""
+    if not _native_notifications():
+        return False
+    try:
+        import threading
+        import uuid
+
+        import UserNotifications as UN
+
+        center = UN.UNUserNotificationCenter.currentNotificationCenter()
+        authorized, added = threading.Event(), threading.Event()
+        state = {"granted": False, "error": True}
+
+        def on_auth(granted, error):  # type: ignore[no-untyped-def]
+            global last_notify_error
+            last_notify_error = str(error) if error is not None else None
+            state["granted"] = bool(granted)
+            authorized.set()
+
+        center.requestAuthorizationWithOptions_completionHandler_(
+            UN.UNAuthorizationOptionAlert | UN.UNAuthorizationOptionSound, on_auth
+        )
+        if not authorized.wait(15) or not state["granted"]:
+            return False
+
+        content = UN.UNMutableNotificationContent.alloc().init()
+        content.setTitle_(title)
+        content.setBody_(text)
+        if open_on_click is not None:
+            content.setUserInfo_({"open": str(open_on_click)})
+        request = UN.UNNotificationRequest.requestWithIdentifier_content_trigger_(str(uuid.uuid4()), content, None)
+
+        def on_added(error):  # type: ignore[no-untyped-def]
+            global last_notify_error
+            last_notify_error = str(error) if error is not None else None
+            state["error"] = error is not None
+            added.set()
+
+        center.addNotificationRequest_withCompletionHandler_(request, on_added)
+        return added.wait(15) and not state["error"]
+    except Exception as e:
+        global last_notify_error
+        last_notify_error = f"{type(e).__name__}: {e}"
+        return False
+
+
+_handler = None  # the delegate must stay alive while the app runs
+
+
+def install_notification_handler() -> None:
+    """Call before the UI's event loop starts: a click on our notification launches (or activates)
+    the app, and this opens the file it carries (the log of a failed sync)."""
+    global _handler
+    if _handler is not None or not _native_notifications():
+        return
+    try:
+        import UserNotifications as UN
+        from Foundation import NSObject
+
+        class NotificationHandler(NSObject):  # type: ignore[misc]
+            def userNotificationCenter_didReceiveNotificationResponse_withCompletionHandler_(  # type: ignore[no-untyped-def]
+                self, center, response, completion
+            ):
+                try:
+                    info = response.notification().request().content().userInfo()
+                    target = info.get("open") if info is not None else None
+                    if target:
+                        open_path(Path(str(target)))
+                finally:
+                    completion()
+
+            def userNotificationCenter_willPresentNotification_withCompletionHandler_(  # type: ignore[no-untyped-def]
+                self, center, notification, completion
+            ):
+                # also show the banner while the app window is open
+                completion(UN.UNNotificationPresentationOptionBanner | UN.UNNotificationPresentationOptionList)
+
+        _handler = NotificationHandler.alloc().init()
+        UN.UNUserNotificationCenter.currentNotificationCenter().setDelegate_(_handler)
+    except Exception:
+        _handler = None
 
 
 def _applescript_str(s: str) -> str:

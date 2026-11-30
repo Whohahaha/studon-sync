@@ -7,7 +7,7 @@ from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 hiddenimports = collect_submodules("PFERD") + collect_submodules("keyring.backends")
 if sys.platform == "darwin":
-    hiddenimports += ["webview.platforms.cocoa"]
+    hiddenimports += ["webview.platforms.cocoa", "UserNotifications"]
 elif sys.platform == "win32":
     hiddenimports += ["webview.platforms.edgechromium", "webview.platforms.winforms"]
 
