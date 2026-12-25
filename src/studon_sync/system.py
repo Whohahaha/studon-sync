@@ -1,8 +1,9 @@
-"""OS integration: background scheduler (runs `studon-sync scheduled` every 15 min) and notifications."""
+"""OS integration: background scheduler and notifications."""
 
 import plistlib
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -29,7 +30,11 @@ def scheduler_installed() -> bool:
 
 
 def install_scheduler() -> None:
-    """Checks every 15 minutes (and at login) whether a sync is due; settings decide the actual times."""
+    """Schedule minute checks for a random window and 15-minute checks for fixed schedules."""
+    from .core import schedule, settings
+
+    plan = settings.load().schedule
+
     if sys.platform == "darwin":
         from .core import paths
 
@@ -37,20 +42,26 @@ def install_scheduler() -> None:
         plist = {
             "Label": LABEL,
             "ProgramArguments": _command("scheduled"),
-            "StartInterval": 900,
             "RunAtLoad": True,
             "ProcessType": "Background",
             "StandardOutPath": log,
             "StandardErrorPath": log,
         }
+        if plan.mode == "window":
+            start, end = schedule.window_bounds(datetime.now(), plan.time, plan.window_end)
+            minutes = (start + offset * schedule.ONE_MINUTE for offset in range((end - start) // schedule.ONE_MINUTE))
+            plist["StartCalendarInterval"] = [{"Hour": minute.hour, "Minute": minute.minute} for minute in minutes]
+        else:
+            plist["StartInterval"] = schedule.POLL_MINUTES * 60
         uninstall_scheduler()
         _plist().parent.mkdir(parents=True, exist_ok=True)
         _plist().write_bytes(plistlib.dumps(plist))
-        subprocess.run(["launchctl", "bootstrap", f"gui/{_uid()}", str(_plist())], check=False, capture_output=True)
+        subprocess.run(["launchctl", "bootstrap", f"gui/{_uid()}", str(_plist())], check=True, capture_output=True)
     elif sys.platform == "win32":
+        minutes = 1 if plan.mode == "window" else schedule.POLL_MINUTES
         cmd = " ".join(f'"{a}"' for a in _command("scheduled"))
         subprocess.run(
-            ["schtasks", "/Create", "/F", "/SC", "MINUTE", "/MO", "15", "/TN", TASK_NAME, "/TR", cmd],
+            ["schtasks", "/Create", "/F", "/SC", "MINUTE", "/MO", str(minutes), "/TN", TASK_NAME, "/TR", cmd],
             check=True,
             capture_output=True,
         )

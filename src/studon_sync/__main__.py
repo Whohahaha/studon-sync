@@ -115,13 +115,11 @@ def cmd_ui(args: argparse.Namespace) -> int:
 
 
 def cmd_scheduled(args: argparse.Namespace) -> int:
-    """Called by the OS scheduler every 15 minutes: syncs if the configured time has come."""
+    """Called by the OS scheduler. Syncs if the configured time has come."""
     from . import system
-    from .core import runner, schedule, settings
+    from .core import runner
 
-    if not schedule.is_due(settings.load()) or runner.is_running():
-        return 0
-    result = runner.run_sync()
+    result = runner.run_sync(scheduled=True)
     if result.error:  # never started (busy, no courses): nothing to show, don't alert every 15 min
         return 1
     if not result.ok:

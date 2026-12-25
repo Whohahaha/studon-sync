@@ -26,16 +26,18 @@
     <div class="cards" id="course-cards"></div>
     <div class="card">
       <h2 data-t="sched.title"></h2>
-      <div class="row">
+      <div class="row schedule-controls">
         <div class="seg" id="sched-mode">
           <button data-mode="off" data-t="sched.off"></button>
           <button data-mode="daily" data-t="sched.daily"></button>
+          <button data-mode="window" data-t="sched.window"></button>
           <button data-mode="interval" data-t="sched.interval"></button>
         </div>
-        <label class="inline" id="sched-time-wrap"><span data-t="sched.at"></span><input type="time" id="sched-time"></label>
+        <label class="inline" id="sched-time-wrap"><span id="sched-time-label" data-t="sched.at"></span><input type="time" id="sched-time"></label>
+        <label class="inline" id="sched-window-end-wrap" hidden><span data-t="sched.window_end"></span><input type="time" id="sched-window-end"></label>
         <label class="inline" id="sched-hours-wrap"><span data-t="sched.every"></span><input type="number" id="sched-hours" min="1" max="168"><span data-t="sched.hours"></span></label>
       </div>
-      <p class="hint" data-t="sched.hint"></p>
+      <p class="hint" id="sched-hint" data-t="sched.hint"></p>
     </div>
     <div class="card log-card">
       <div class="row between"><h2 data-t="log.title"></h2><button class="link" id="open-logs" data-t="log.open"></button></div>

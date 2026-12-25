@@ -4,9 +4,10 @@ import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
+from uuid import uuid4
 
 from .. import system
-from ..core import courses, credentials, paths, runner
+from ..core import courses, credentials, paths, runner, schedule
 from ..core import settings as settings_mod
 from ..core.filestate import CourseState, has_decision, is_selected, sha256_file
 from ..core.fau_login import LoginError
@@ -58,7 +59,12 @@ class Api:
             "has_secret": credentials.has_totp_secret(),
             "default_target_dir": s.default_target_dir,
             "courses": [self._course_info(c) for c in s.courses],
-            "schedule": {"mode": s.schedule.mode, "time": s.schedule.time, "hours": s.schedule.hours},
+            "schedule": {
+                "mode": s.schedule.mode,
+                "time": s.schedule.time,
+                "hours": s.schedule.hours,
+                "window_end": s.schedule.window_end,
+            },
             "scheduler_installed": system.scheduler_installed(),
             "last_sync": s.last_sync,
             "last_sync_ok": s.last_sync_ok,
@@ -283,9 +289,19 @@ class Api:
 
     # ---- schedule ------------------------------------------------------------------------
 
-    def set_schedule(self, mode: str, time: str, hours: int) -> dict:
+    def set_schedule(self, mode: str, time: str, hours: int, window_end: Optional[str] = None) -> dict:
         s = settings_mod.load()
+        if window_end is None:
+            window_end = s.schedule.window_end
+        if mode == "window":
+            try:
+                schedule.window_bounds(datetime.now(), time, window_end)
+            except ValueError:
+                return {"ok": False, "error": t("sched.window_invalid")}
+            if not s.schedule.window_seed:
+                s.schedule.window_seed = uuid4().hex
         s.schedule.mode, s.schedule.time, s.schedule.hours = mode, time, int(hours)
+        s.schedule.window_end = window_end
         settings_mod.save(s)
         try:
             if mode == "off":

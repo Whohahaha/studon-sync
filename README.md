@@ -42,7 +42,7 @@ The app has four pages:
    - Click "Test login" to check.
 2. **Courses**: paste a StudOn course link and click "Add course"; the name is read automatically. Each course can get its own folder, be paused or removed.
 3. **Files**: all files in StudOn's folder structure, with checkboxes and status labels (downloaded / edited by you / new version, notes kept / new, waiting / deleted on StudOn). "Refresh list" reads the listing without downloading.
-4. **Sync**: "Sync now", or schedule a daily time or every N hours. Scheduled syncs run in the background through the OS (macOS LaunchAgent / Windows Task Scheduler) without the app open, with a notification for new files or failures.
+4. **Sync**: "Sync now", or choose a fixed daily time, one random time in a daily window, or an interval in hours. Scheduled syncs run in the background through the OS (macOS LaunchAgent / Windows Task Scheduler) without the app open, with a notification for new files or failures. If the computer misses the entire random window, the sync waits for the next window.
 
 Language: English, German and Chinese. By default the app follows the system language; change it with the language menu at the bottom of the sidebar (or `studon-sync --lang en|de|zh|auto`). The choice also applies to notifications and sync logs.
 

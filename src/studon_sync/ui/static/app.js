@@ -76,6 +76,7 @@ function bindSync() {
   $("#open-logs").addEventListener("click", () => api.open_folder(""));
   $$("#sched-mode button").forEach(b => b.addEventListener("click", () => saveSchedule(b.dataset.mode)));
   $("#sched-time").addEventListener("change", () => saveSchedule());
+  $("#sched-window-end").addEventListener("change", () => saveSchedule());
   $("#sched-hours").addEventListener("change", () => saveSchedule());
 }
 
@@ -95,16 +96,27 @@ function renderSync() {
       </div>
     </div>`).join("") : `<div class="card empty">${t("sync.no_courses")}</div>`;
   const s = state.schedule;
+  const inWindow = s.mode === "window";
   $$("#sched-mode button").forEach(b => b.classList.toggle("on", b.dataset.mode === s.mode));
-  $("#sched-time").value = s.time; $("#sched-hours").value = s.hours;
-  $("#sched-time-wrap").hidden = s.mode !== "daily";
+  $("#sched-time").value = s.time;
+  $("#sched-hours").value = s.hours;
+  $("#sched-window-end").value = s.window_end;
+  $("#sched-time-label").textContent = t(inWindow ? "sched.window_start" : "sched.at");
+  $("#sched-time-wrap").hidden = s.mode !== "daily" && !inWindow;
+  $("#sched-window-end-wrap").hidden = !inWindow;
   $("#sched-hours-wrap").hidden = s.mode !== "interval";
+  $("#sched-hint").textContent = t(inWindow ? "sched.window_hint" : "sched.hint");
   setRunning(!!state.job);
 }
 
 async function saveSchedule(mode) {
   const m = mode || state.schedule.mode;
-  const r = await api.set_schedule(m, $("#sched-time").value || "08:00", +$("#sched-hours").value || 6);
+  const r = await api.set_schedule(
+    m,
+    $("#sched-time").value || state.schedule.time,
+    +$("#sched-hours").value || 6,
+    $("#sched-window-end").value || state.schedule.window_end,
+  );
   if (!r.ok) alert(r.error);
   await refresh();
 }

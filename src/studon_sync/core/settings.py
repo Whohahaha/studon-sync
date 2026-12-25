@@ -28,9 +28,11 @@ class Course:
 
 @dataclass
 class Schedule:
-    mode: str = "off"  # "off" | "daily" | "interval"
-    time: str = "08:00"  # for "daily", HH:MM local time
+    mode: str = "off"  # "off" | "daily" | "window" | "interval"
+    time: str = "08:00"  # fixed time or start of the window, HH:MM local time
     hours: int = 6  # for "interval"
+    window_end: str = "10:00"
+    window_seed: str = ""
 
 
 @dataclass
@@ -41,6 +43,7 @@ class Settings:
     schedule: Schedule = field(default_factory=Schedule)
     last_sync: Optional[str] = None  # ISO timestamp of the last finished sync
     last_sync_ok: Optional[bool] = None
+    last_window_date: Optional[str] = None  # local date on which the attempted window began
 
     def course(self, ref_id: str) -> Optional[Course]:
         return next((c for c in self.courses if c.ref_id == ref_id), None)

@@ -12,7 +12,7 @@ from pathlib import Path, PurePath, PurePosixPath
 from typing import Callable, Optional
 
 from ..i18n import t
-from . import logclean, paths
+from . import logclean, paths, schedule
 from . import settings as settings_mod
 from .courses import STUDON_URL
 from .locking import FileLock
@@ -133,22 +133,33 @@ def run_sync(
     on_line: Callable[[str], None] = lambda line: None,
     ref_ids: Optional[list[str]] = None,
     list_only: bool = False,
+    *,
+    scheduled: bool = False,
 ) -> SyncResult:
     """Syncs (or with list_only: only lists) the enabled courses, or the given ones.
 
     `on_line` receives every output line (also written to the log)."""
-    settings = settings_mod.load()
+    lock = FileLock(paths.lock_file())
     started = datetime.now()
     log_path = paths.log_dir() / f"{'list' if list_only else 'sync'}-{started:%Y%m%d-%H%M%S}.log"
-    if ref_ids is None:
-        courses = [c for c in settings.courses if c.enabled]
-    else:
-        courses = [c for c in settings.courses if c.ref_id in ref_ids]
-
-    lock = FileLock(paths.lock_file())
     if not lock.acquire():
+        if scheduled:  # an overlapping manual or automatic sync already owns the lock
+            return SyncResult(True, log_path)
         return SyncResult(False, log_path, error=t("err.busy"))
     try:
+        settings = settings_mod.load()
+        if scheduled and not schedule.is_due(settings, started):
+            return SyncResult(True, log_path)
+        if ref_ids is None:
+            courses = [c for c in settings.courses if c.enabled]
+        else:
+            courses = [c for c in settings.courses if c.ref_id in ref_ids]
+
+        if scheduled and settings.schedule.mode == "window":
+            start, _ = schedule.window_bounds(started, settings.schedule.time, settings.schedule.window_end)
+            settings.last_window_date = start.date().isoformat()
+            settings_mod.save(settings)
+
         with log_path.open("w", encoding="utf-8") as log:
 
             def out(line: str) -> None:
@@ -202,6 +213,12 @@ def run_sync(
 
             if not list_only:
                 _write_summary(result, out)
+
+        if not list_only:
+            settings = settings_mod.load()  # the UI may have changed settings during the run
+            settings.last_sync = datetime.now().isoformat(timespec="seconds")
+            settings.last_sync_ok = result.ok
+            settings_mod.save(settings)
     finally:
         lock.release()
 
@@ -210,11 +227,6 @@ def run_sync(
     except Exception:  # cleanup must never fail a sync
         pass
 
-    if not list_only:
-        settings = settings_mod.load()  # reload: the UI may have changed settings meanwhile
-        settings.last_sync = datetime.now().isoformat(timespec="seconds")
-        settings.last_sync_ok = result.ok
-        settings_mod.save(settings)
     return result
 
 
