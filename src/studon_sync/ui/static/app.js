@@ -111,12 +111,13 @@ function renderSync() {
 
 async function saveSchedule(mode) {
   const m = mode || state.schedule.mode;
-  const r = await api.set_schedule(
-    m,
-    $("#sched-time").value || state.schedule.time,
-    +$("#sched-hours").value || 6,
-    $("#sched-window-end").value || state.schedule.window_end,
-  );
+  const start = $("#sched-time").value || state.schedule.time;
+  let end = $("#sched-window-end").value || state.schedule.window_end;
+  if (m === "window" && state.schedule.mode !== "window" && start === end) {
+    // The end field is still hidden here, so the user could not correct it: use a two-hour window.
+    end = `${String((+start.slice(0, 2) + 2) % 24).padStart(2, "0")}${start.slice(2)}`;
+  }
+  const r = await api.set_schedule(m, start, +$("#sched-hours").value || 6, end);
   if (!r.ok) alert(r.error);
   await refresh();
 }

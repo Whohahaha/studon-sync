@@ -290,6 +290,9 @@ class Api:
     # ---- schedule ------------------------------------------------------------------------
 
     def set_schedule(self, mode: str, time: str, hours: int, window_end: Optional[str] = None) -> dict:
+        if self._job is None and runner.is_running():
+            # Reinstalling the scheduler would kill a background sync halfway.
+            return {"ok": False, "error": t("err.busy")}
         s = settings_mod.load()
         if window_end is None:
             window_end = s.schedule.window_end

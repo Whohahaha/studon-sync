@@ -120,7 +120,7 @@ def cmd_scheduled(args: argparse.Namespace) -> int:
     from .core import runner
 
     result = runner.run_sync(scheduled=True)
-    if result.error:  # never started (busy, no courses): nothing to show, don't alert every 15 min
+    if result.error:  # never started (busy, no courses): nothing to show, don't alert on every check
         return 1
     if not result.ok:
         system.notify(t("app.title"), t("notify.failed"), open_on_click=result.log_path)

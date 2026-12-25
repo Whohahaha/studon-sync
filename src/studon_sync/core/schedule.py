@@ -23,6 +23,11 @@ def window_bounds(now: datetime, start_time: str, end_time: str) -> tuple[dateti
     return start, end
 
 
+def _exists(minute: datetime) -> bool:
+    """False for local times skipped when the clocks go forward."""
+    return datetime.fromtimestamp(minute.timestamp()) == minute
+
+
 def is_due(settings: Settings, now: Optional[datetime] = None) -> bool:
     now = now or datetime.now()
     sched = settings.schedule
@@ -40,10 +45,13 @@ def is_due(settings: Settings, now: Optional[datetime] = None) -> bool:
     if sched.mode == "window":
         start, end = window_bounds(now, sched.time, sched.window_end)
         window_date = start.date().isoformat()
-        if not start <= now < end or settings.last_window_date == window_date or (last and last >= start):
+        if not start <= now < end or settings.last_window_date == window_date:
+            return False
+        if last and start <= last < end:  # a manual sync in this window counts; a date from a wrong clock does not
             return False
         # Pick the same minute across scheduler invocations, including after a restart.
-        offset = random.Random(f"{sched.window_seed}:{window_date}").randrange((end - start) // ONE_MINUTE)
-        return now >= start + offset * ONE_MINUTE
+        minutes = [start + offset * ONE_MINUTE for offset in range((end - start) // ONE_MINUTE)]
+        minutes = [minute for minute in minutes if _exists(minute)]
+        return bool(minutes) and now >= random.Random(f"{sched.window_seed}:{window_date}").choice(minutes)
 
     return False
