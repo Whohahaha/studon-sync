@@ -117,7 +117,7 @@ def cmd_ui(args: argparse.Namespace) -> int:
 def cmd_scheduled(args: argparse.Namespace) -> int:
     """Called by the OS scheduler. Syncs if the configured time has come."""
     from . import system
-    from .core import runner
+    from .core import recent, runner
 
     result = runner.run_sync(scheduled=True)
     if result.error:  # never started (busy, no courses): nothing to show, don't alert on every check
@@ -125,10 +125,7 @@ def cmd_scheduled(args: argparse.Namespace) -> int:
     if not result.ok:
         system.notify(t("app.title"), t("notify.failed"), open_on_click=result.log_path)
     elif result.added or result.changed:
-        text = t("notify.new", added=result.added, changed=result.changed)
-        if result.kept_edited:
-            text += " · " + t("notify.kept_edited", n=result.kept_edited)
-        system.notify(t("app.title"), text)
+        system.notify(t("app.title"), recent.notification_text(result))
     return 0 if result.ok else 1
 
 
