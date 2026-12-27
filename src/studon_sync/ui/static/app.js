@@ -18,6 +18,7 @@ async function init() {
   applyStrings();
   bindNav(); bindSync(); bindCourses(); bindFiles(); bindAccount(); bindLanguage();
   await refresh();
+  window.addEventListener("focus", loadRecent);  // a scheduled sync may have run in the background
   const p = await api.progress(0);
   if (p.job) watchJob();
 }
@@ -54,6 +55,7 @@ async function refresh() {
   const pending = state.courses.reduce((n, c) => n + c.pending, 0);
   $("#pending-pill").hidden = !pending;
   $("#pending-pill").textContent = pending;
+  await loadRecent();
 }
 
 /* ---------- navigation ---------- */
@@ -107,6 +109,42 @@ function renderSync() {
   $("#sched-hours-wrap").hidden = s.mode !== "interval";
   $("#sched-hint").textContent = t(inWindow ? "sched.window_hint" : "sched.hint");
   setRunning(!!state.job);
+}
+
+/* new files of all courses, one group per course and sync */
+const RECENT_DAYS = 14, RECENT_SHOWN = 5;
+let recentGroups = [], openGroups = new Set();
+const fmtSync = iso => new Date(iso).toLocaleString(LOCALE, { weekday: "short", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+async function loadRecent() {
+  recentGroups = await api.recent();
+  renderRecent();
+}
+function renderRecent() {
+  $("#recent-card").hidden = !state.courses.length;
+  $("#recent").innerHTML = recentGroups.length ? recentGroups.map((g, i) => {
+    const long = g.files.length > RECENT_SHOWN + 1, open = openGroups.has(g.ref_id + g.at);
+    const files = long && !open ? g.files.slice(0, RECENT_SHOWN) : g.files;
+    return `<div class="recent-group">
+      <div class="recent-head"><b>${esc(g.title)}</b><span class="label">${esc(fmtSync(g.at))}</span></div>
+      ${files.map(f => {
+        const cut = f.path.lastIndexOf("/"), badge = f.kind === "version" ? "st.kept_edited" : "recent." + f.kind;
+        return `<button class="recent-file" data-group="${i}" data-path="${esc(f.path)}" title="${esc(f.path)}">
+          <span class="name">${esc(f.path.slice(cut + 1))}</span>
+          <span class="where">${esc(f.path.slice(0, Math.max(cut, 0)))}</span>
+          <span class="badge ${f.kind === "new" ? "downloaded" : "edited"}">${t(badge)}</span>
+        </button>`;
+      }).join("")}
+      ${long ? `<button class="link" data-more="${i}">${t(open ? "recent.fewer" : "recent.all", { n: g.files.length })}</button>` : ""}
+    </div>`;
+  }).join("") : `<p class="hint">${t("recent.none", { days: RECENT_DAYS })}</p>`;
+  $$("#recent [data-path]").forEach(b => b.addEventListener("click", () =>
+    api.open_file(recentGroups[b.dataset.group].ref_id, b.dataset.path)));
+  $$("#recent [data-more]").forEach(b => b.addEventListener("click", () => {
+    const g = recentGroups[b.dataset.more], key = g.ref_id + g.at;
+    openGroups.has(key) ? openGroups.delete(key) : openGroups.add(key);
+    renderRecent();
+  }));
 }
 
 async function saveSchedule(mode) {

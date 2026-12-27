@@ -7,7 +7,7 @@ from typing import Any, Optional
 from uuid import uuid4
 
 from .. import system
-from ..core import courses, credentials, paths, runner, schedule
+from ..core import courses, credentials, paths, recent, runner, schedule
 from ..core import settings as settings_mod
 from ..core.filestate import CourseState, has_decision, is_selected, sha256_file
 from ..core.fau_login import LoginError
@@ -182,6 +182,9 @@ class Api:
             path = Path(c.target_dir).expanduser() / rel
             system.open_path(path if path.exists() else path.parent)
 
+    def recent(self) -> list[dict]:
+        return recent.recent_files(settings_mod.load().courses)
+
     # ---- file selection ------------------------------------------------------------------
 
     def tree(self, ref_id: str) -> dict:
@@ -272,7 +275,7 @@ class Api:
                     # own thread: waiting for macOS must not keep the finished job "running"
                     threading.Thread(
                         target=system.notify,
-                        args=(t("app.title"), _notification(self._result)),
+                        args=(t("app.title"), recent.notification_text(result) if result.ok else t("notify.failed")),
                         kwargs={"open_on_click": None if result.ok else result.log_path},
                         daemon=True,
                     ).start()
@@ -323,12 +326,3 @@ def _edited(local: Path, entry: dict) -> bool:
     if remote and abs(local.stat().st_mtime - datetime.fromisoformat(remote).timestamp()) < 2:
         return False  # still carries the StudOn date: untouched, no need to hash
     return sha256_file(local) != entry.get("sha256")
-
-
-def _notification(result: dict) -> str:
-    if not result["ok"]:
-        return t("notify.failed")
-    text = t("notify.new", added=result["added"], changed=result["changed"])
-    if result["kept_edited"]:
-        text += " · " + t("notify.kept_edited", n=result["kept_edited"])
-    return text

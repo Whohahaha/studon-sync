@@ -105,6 +105,17 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; }
 .ccard .stats span { color: var(--muted); font-size: 11px; }
 .ccard.off { opacity: .55; }
 
+/* new files on the sync page */
+#recent { max-height: 380px; overflow-y: auto;  /* shaded lower edge while there is more to scroll to */
+  background: linear-gradient(var(--card), var(--card)) bottom / 100% 18px no-repeat local,
+    linear-gradient(transparent, var(--line)) bottom / 100% 18px no-repeat scroll; }
+.recent-group + .recent-group { margin-top: 14px; }
+.recent-head { display: flex; justify-content: space-between; gap: 12px; padding: 0 6px 4px; }
+.recent-file { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0;
+  border-top: 1px solid var(--line); border-radius: 0; background: none; padding: 6px; }
+.recent-file .name { flex: 0 1 auto; min-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.recent-file .where { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
+
 /* course list */
 .course { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
 .course + .course { margin-top: 10px; }

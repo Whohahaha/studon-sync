@@ -2,7 +2,8 @@
 Per-course file state, file selection and protection of locally edited files.
 
 Every course folder gets a hidden `.studon-sync/` directory:
-  state.json   what we downloaded (remote date + SHA-256 as downloaded) and what StudOn lists
+  state.json   what we downloaded (remote date, SHA-256 as downloaded, when it arrived) and what
+               StudOn lists
   versions/    old copies of files that were replaced by a newer StudOn version
   run.jsonl    decisions of the running sync (merged into state.json afterwards)
 
@@ -193,14 +194,16 @@ class CourseState:
                 remote = ev.get("remote_mtime")
                 # PFERD stamps downloads with the remote date; a file still carrying it is untouched.
                 untouched = remote is not None and abs(local.stat().st_mtime - datetime.fromisoformat(remote).timestamp()) < 2
-                self.files[path] = {"remote_mtime": remote, "sha256": sha256_file(local)}
+                self.files[path] = {"remote_mtime": remote, "sha256": sha256_file(local), "arrived": None}
                 if not untouched:
                     self.files[path]["adopted"] = True
             elif action in (Action.DOWNLOAD_NEW.value, Action.REPLACE.value):
                 local = self.root / path
                 if local.exists():
                     self.files[path] = {"remote_mtime": ev.get("remote_mtime"), "sha256": sha256_file(local)}
-                    (summary.added if action == Action.DOWNLOAD_NEW.value else summary.updated).append(path)
+                    is_new = action == Action.DOWNLOAD_NEW.value
+                    self.files[path]["arrived"] = {"at": now, "kind": "new" if is_new else "updated"}
+                    (summary.added if is_new else summary.updated).append(path)
                 elif ev.get("backup"):  # download failed: put the previous copy back
                     shutil.move(str(self.root / ev["backup"]), local)
             elif action == Action.SAVE_ALT.value:
@@ -208,6 +211,7 @@ class CourseState:
                     entry = self.files[path]
                     entry["remote_mtime"] = ev.get("remote_mtime")  # user's file keeps its old hash on purpose
                     entry.setdefault("alt_versions", []).append(ev["alt"])
+                    entry["arrived"] = {"at": now, "kind": "version", "file": ev["alt"]}
                     summary.kept_edited.append((path, ev["alt"]))
             elif action == Action.SKIP_DELETED.value:
                 summary.deleted_locally.append(path)
